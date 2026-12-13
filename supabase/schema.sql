@@ -20,7 +20,7 @@ create table if not exists public.players (
 create table if not exists public.scores (
   id          bigint generated always as identity primary key,
   player_id   uuid not null references public.players(id) on delete cascade,
-  mode        text not null check (mode in ('code', 'ui')),
+  mode        text not null,
   correct     int  not null,
   total       int  not null,
   score       int  not null,
@@ -28,6 +28,11 @@ create table if not exists public.scores (
   created_at  timestamptz not null default now()
 );
 create index if not exists scores_mode_idx on public.scores (mode, player_id);
+
+-- Allowed challenges: code (all four POUR principles), code-p/o/u/r (one principle each), ui.
+alter table public.scores drop constraint if exists scores_mode_check;
+alter table public.scores add constraint scores_mode_check
+  check (mode in ('code', 'code-p', 'code-o', 'code-u', 'code-r', 'ui'));
 
 alter table public.players enable row level security;
 alter table public.scores  enable row level security;
@@ -78,7 +83,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if p_mode not in ('code', 'ui') then raise exception 'Unknown challenge'; end if;
+  if p_mode not in ('code', 'code-p', 'code-o', 'code-u', 'code-r', 'ui') then raise exception 'Unknown challenge'; end if;
   if p_total <> 10 or p_correct < 0 or p_correct > p_total then raise exception 'Invalid score'; end if;
   if p_duration_ms < 10000 or p_duration_ms > 86400000 then raise exception 'Invalid round time'; end if;
   if not exists (select 1 from public.players where id = p_player) then raise exception 'Unknown player'; end if;

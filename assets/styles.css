@@ -225,7 +225,7 @@ legend { padding: 0; }
 /* Leaderboard */
 .tabs { display: flex; gap: 8px; margin: 8px 0 24px; flex-wrap: wrap; }
 .tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--line-strong); color: var(--ink); text-decoration: none; font-weight: 700; }
-.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tabs a[aria-current="page"], .tabs a[aria-current="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; align-items: end; }
 .podium li { list-style: none; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 12px; box-shadow: var(--shadow); }
 .podium .p1 { order: 2; padding-block: 28px; border-color: var(--gold); background: var(--gold-soft); }
@@ -290,3 +290,25 @@ input[aria-invalid="true"] { border-color: var(--fail); }
   .opt input:checked + .opt-box { outline: 3px solid Highlight; }
   .progress > span { background: Highlight; }
 }
+
+/* ---------- POUR category picker ---------- */
+.cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+@media (max-width: 760px) { .cats { grid-template-columns: 1fr; } }
+.cat-card { display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden; }
+.cat-card > * { position: relative; z-index: 1; }
+.cat-card h2 { margin: 0; }
+.cat-card .meta { color: var(--muted); font-size: .92rem; }
+.cat-card .btn-row { margin-top: auto; padding-top: 12px; }
+.cat-letter { position: absolute; inset-inline-end: 18px; top: 6px; margin: 0; font-size: 4.5rem; font-weight: 700; line-height: 1; color: var(--accent-soft); z-index: 0; }
+.helps-label { font-size: .95rem; font-weight: 700; margin: 10px 0 6px; }
+.cat-mixed { border-style: dashed; }
+
+/* ---------- Who this helps ---------- */
+.helps { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.helps .helps-label { margin-top: 0; }
+.helps .chips { margin-bottom: 8px; }
+.helps p { margin: 0; }
+
+/* ---------- leaderboard category tabs ---------- */
+.subtabs { margin-top: -8px; }
+.subtabs a { font-size: .95rem; }

@@ -2,10 +2,10 @@
 
 A bilingual (English / Arabic) quiz site for learning WCAG 2.2, hosted on GitHub Pages.
 
-- **Code challenge**: 24 questions. Pick the accessible HTML/CSS snippet, or name the success criterion a snippet fails.
+- **Code challenge**: 57 questions in four categories, the WCAG POUR principles (Perceivable 15, Operable 16, Understandable 14, Robust 12), or a mixed round across all four. Pick the accessible HTML/CSS snippet, or name the success criterion a snippet fails. After each answer, a "Who this helps" box names the disability groups and explains how the criterion helps them.
 - **UI screens challenge**: 12 questions. Compare four screen designs and pick the one that passes.
 - **Examples library**: every question shown as failing and passing examples, filterable by principle, level (A, AA, new in 2.2), affected disability group and text search.
-- **Leaderboards**: one per challenge. Best round per player, ties broken by faster time.
+- **Leaderboards**: one per challenge and per code category (code, code-p, code-o, code-u, code-r, ui). Best round per player, ties broken by faster time.
 
 Each round is 10 random questions, 10 points per correct answer, no time limit.
 

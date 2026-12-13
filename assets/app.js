@@ -10,6 +10,31 @@
 
   Object.assign(STR.en, { newTab: "(opens in a new tab)", fixLabel: "How to fix it", correctMark: "Correct answer", yourMark: "Your answer", currentPlayer: "Playing as {name}.", backToQuiz: "Back to the quiz" });
   Object.assign(STR.ar, { newTab: "(يفتح في علامة تبويب جديدة)", fixLabel: "طريقة الإصلاح", correctMark: "الإجابة الصحيحة", yourMark: "إجابتك", currentPlayer: "تلعب باسم {name}.", backToQuiz: "العودة إلى الاختبار" });
+  Object.assign(STR.en, {
+    pickTitle: "Code challenge: choose a category",
+    pickIntro: "WCAG is built on four principles, known as POUR: Perceivable, Operable, Understandable and Robust. Pick one to focus on, or mix all four. Each category has its own leaderboard.",
+    principleN: "Principle {n}", catStats: "{q} questions · {s} success criteria", helpsMost: "Helps most",
+    mixed: "All four principles", mixedText: "A balanced round with questions from Perceivable, Operable, Understandable and Robust.",
+    chooseCat: "Choose a category", otherCat: "Choose another category", whoHelps: "Who this helps", allCats: "All categories",
+    modeCodeText: "Read HTML and CSS snippets, grouped by the four POUR principles. Choose the accessible one, or name the success criterion a snippet fails."
+  });
+  Object.assign(STR.ar, {
+    pickTitle: "تحدّي الشيفرة: اختر فئة",
+    pickIntro: "تقوم WCAG على أربعة مبادئ تُعرف اختصارًا بـ POUR: قابل للإدراك، وقابل للتشغيل، وقابل للفهم، ومتين. اختر مبدأً للتركيز عليه أو امزج المبادئ الأربعة. لكل فئة لوحة متصدرين خاصة بها.",
+    principleN: "المبدأ {n}", catStats: "{q} سؤالًا · {s} معيار نجاح", helpsMost: "يفيد خصوصًا",
+    mixed: "المبادئ الأربعة معًا", mixedText: "جولة متوازنة بأسئلة من المبادئ الأربعة: قابل للإدراك، وقابل للتشغيل، وقابل للفهم، ومتين.",
+    chooseCat: "اختر فئة", otherCat: "اختر فئة أخرى", whoHelps: "من يستفيد", allCats: "كل الفئات",
+    modeCodeText: "اقرأ مقتطفات HTML وCSS مصنّفة حسب مبادئ POUR الأربعة. اختر المقتطف المتاح للجميع، أو حدّد معيار النجاح الذي يخفق فيه المقتطف."
+  });
+
+  /* Code challenge categories: mode "code" mixes all four; "code-p" etc. use one principle. */
+  const CAT_NUM = {};
+  Object.keys(PRINCIPLES).forEach((n) => { CAT_NUM[PRINCIPLES[n].key] = n; });
+  const CODE_MODES = ["code", ...Object.keys(CAT_NUM).map((k) => "code-" + k)];
+  const MODES = [...CODE_MODES, "ui"];
+  const isMode = (m) => MODES.includes(m);
+  const isCode = (m) => CODE_MODES.includes(m);
+  const catOf = (m) => (m && m.startsWith("code-") ? CAT_NUM[m.slice(5)] : null);
 
   /* ---------- storage (never throws) ---------- */
   const store = {
@@ -32,7 +57,11 @@
   const t = (k, v = {}) => String((STR[state.lang] && STR[state.lang][k]) ?? STR.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
   const L = (o) => (o ? o[state.lang] || o.en : "");
   const scName = (n) => `${n} ${L(SC[n])}`;
-  const modeName = (m) => t(m === "ui" ? "modeUI" : "modeCode");
+  const modeName = (m) => {
+    if (m === "ui") return t("modeUI");
+    const c = catOf(m);
+    return c ? `${t("modeCode")} · ${L(PRINCIPLES[c])}` : t("modeCode");
+  };
   const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const fmtNum = (n) => new Intl.NumberFormat(state.lang === "ar" ? "ar-SA-u-nu-latn" : "en").format(n);
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -57,13 +86,25 @@
   }
   const codeBlock = (code) => `<span class="code">${hl(code)}</span>`;
 
-  function chipsFor(q) {
+  /* hideSc: for "name the criterion" questions before they are answered, don't give the answer away. */
+  function chipsFor(q, hideSc) {
     const sc = SC[q.sc];
     const p = PRINCIPLES[q.sc[0]];
-    let h = `<ul class="chips"><li class="chip chip-sc">${esc(scName(q.sc))}</li><li class="chip">${esc(t("level", { l: sc.lvl }))}</li><li class="chip">${esc(L(p))}</li>`;
-    if (sc.isNew) h += `<li class="chip chip-new">${esc(t("newBadge"))}</li>`;
+    let h = `<ul class="chips">${hideSc ? "" : `<li class="chip chip-sc">${esc(scName(q.sc))}</li><li class="chip">${esc(t("level", { l: sc.lvl }))}</li><li class="chip">${esc(L(p))}</li>`}`;
+    if (sc.isNew && !hideSc) h += `<li class="chip chip-new">${esc(t("newBadge"))}</li>`;
     q.dis.forEach((d) => { h += `<li class="chip chip-dis">${esc(L(DISABILITIES[d]))}</li>`; });
     return h + "</ul>";
+  }
+
+  /* "Who this helps": the affected groups plus how this success criterion helps them. */
+  function whoHelpsHTML(q, headingTag = "h3") {
+    const sc = SC[q.sc];
+    const groups = q.dis.map((d) => `<li class="chip chip-dis">${esc(L(DISABILITIES[d]))}</li>`).join("");
+    return `<div class="helps">
+      <${headingTag} class="helps-label">${esc(t("whoHelps"))}</${headingTag}>
+      <ul class="chips">${groups}</ul>
+      ${sc.help ? `<p>${esc(L(sc.help))}</p>` : ""}
+    </div>`;
   }
 
   /* ---------- backend ---------- */
@@ -156,9 +197,10 @@
     const [p0, p1] = parts;
     if (!p0) { applyChrome("home"); viewHome(main); }
     else if (p0 === "library") { applyChrome("library"); viewLibrary(main); }
-    else if (p0 === "leaderboard" && (p1 === "code" || p1 === "ui")) { applyChrome("leaderboard"); viewBoard(main, p1); }
+    else if (p0 === "leaderboard" && isMode(p1)) { applyChrome("leaderboard"); viewBoard(main, p1); }
     else if (p0 === "join") { applyChrome("join"); viewJoin(main, query.get("next")); }
-    else if (p0 === "play" && (p1 === "code" || p1 === "ui")) {
+    else if (p0 === "code" && !p1) { applyChrome("code"); viewPicker(main); }
+    else if (p0 === "play" && isMode(p1)) {
       if (!state.player) { go(`#/join?next=play/${p1}`); return; }
       applyChrome("play");
       if (!state.quiz || state.quiz.mode !== p1 || state.quiz.done) startQuiz(p1);
@@ -172,14 +214,14 @@
   /* ---------- views: home ---------- */
   function viewHome(main) {
     setTitle(t("pageHome"));
-    const card = (mode, num, text) => `
+    const card = (mode, num, text, href, label) => `
       <article class="card mode-card">
         <span class="mode-num" aria-hidden="true">${num}</span>
         <h2>${esc(modeName(mode))}</h2>
         <p>${esc(text)}</p>
         <p class="meta">${esc(t("questionsInRound", { n: N }))}</p>
         <div class="btn-row">
-          <a class="btn" href="#/play/${mode}">${esc(t("play", { mode: modeName(mode) }))}</a>
+          <a class="btn" href="${href || `#/play/${mode}`}">${esc(label || t("play", { mode: modeName(mode) }))}</a>
           <a class="btn btn-ghost" href="#/leaderboard/${mode}">${esc(t("viewBoard"))}<span class="sr-only">: ${esc(modeName(mode))}</span></a>
         </div>
       </article>`;
@@ -196,7 +238,7 @@
         </div>
       </section>
       <section class="modes" aria-label="${esc(t("tagline"))}">
-        ${card("code", "01 / </>", t("modeCodeText"))}
+        ${card("code", "01 / </>", t("modeCodeText"), "#/code", t("chooseCat"))}
         ${card("ui", "02 / ▦", t("modeUIText"))}
       </section>
       <section class="how" aria-labelledby="how-h">
@@ -208,15 +250,82 @@
       </section>`;
   }
 
+  /* ---------- code challenge: category picker ---------- */
+  function catInfo(n) {
+    const qs = CODE_QUESTIONS.filter((q) => q.sc[0] === n);
+    const scs = new Set(qs.map((q) => q.sc));
+    const count = {};
+    qs.forEach((q) => q.dis.forEach((d) => { count[d] = (count[d] || 0) + 1; }));
+    const top = Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 4);
+    return { q: qs.length, s: scs.size, top };
+  }
+  function viewPicker(main) {
+    setTitle(t("pickTitle"));
+    const actions = (mode) => `<div class="btn-row">
+        <a class="btn" href="#/play/${mode}">${esc(t("play", { mode: catOf(mode) ? L(PRINCIPLES[catOf(mode)]) : t("mixed") }))}</a>
+        <a class="btn btn-ghost" href="#/leaderboard/${mode}">${esc(t("viewBoard"))}<span class="sr-only">: ${esc(modeName(mode))}</span></a>
+      </div>`;
+    const cards = Object.keys(PRINCIPLES).map((n) => {
+      const P = PRINCIPLES[n], info = catInfo(n), mode = "code-" + P.key;
+      return `<article class="card cat-card cat-${P.key}">
+        <p class="cat-letter" aria-hidden="true">${esc(P.en.charAt(0))}</p>
+        <p class="eyebrow">${esc(t("principleN", { n }))}</p>
+        <h2>${esc(L(P))}</h2>
+        <p>${esc(L(P.desc))}</p>
+        <p class="meta">${esc(t("catStats", { q: fmtNum(info.q), s: fmtNum(info.s) }))}</p>
+        <h3 class="helps-label">${esc(t("helpsMost"))}</h3>
+        <ul class="chips">${info.top.map((d) => `<li class="chip chip-dis">${esc(L(DISABILITIES[d]))}</li>`).join("")}</ul>
+        ${actions(mode)}
+      </article>`;
+    }).join("");
+    main.innerHTML = `
+      <h1>${esc(t("pickTitle"))}</h1>
+      <p class="lead" style="max-width:70ch">${esc(t("pickIntro"))}</p>
+      <section class="cats" aria-label="${esc(t("pickTitle"))}">${cards}</section>
+      <article class="card cat-card cat-mixed" style="margin-top:20px">
+        <h2>${esc(t("mixed"))}</h2>
+        <p>${esc(t("mixedText"))}</p>
+        <p class="meta">${esc(t("catStats", { q: fmtNum(CODE_QUESTIONS.length), s: fmtNum(new Set(CODE_QUESTIONS.map((q) => q.sc)).size) }))}</p>
+        ${actions("code")}
+      </article>`;
+  }
+
+  /* Pick a varied round: different success criteria first; the mixed round rotates through the four principles. */
+  function variedOrder(list) {
+    const seen = new Set(), first = [], rest = [];
+    shuffle(list).forEach((q) => { (seen.has(q.sc) ? rest : first).push(q); seen.add(q.sc); });
+    return first.concat(rest);
+  }
+  function pickRound(mode) {
+    if (mode === "ui") return variedOrder(UI_QUESTIONS).slice(0, N);
+    const cat = catOf(mode);
+    if (cat) return shuffle(variedOrder(CODE_QUESTIONS.filter((q) => q.sc[0] === cat)).slice(0, N));
+    const lists = shuffle(Object.keys(PRINCIPLES)).map((n) => variedOrder(CODE_QUESTIONS.filter((q) => q.sc[0] === n)));
+    const out = [];
+    for (let i = 0; out.length < N && lists.some((l) => l.length); i = (i + 1) % lists.length) {
+      if (lists[i].length) out.push(lists[i].shift());
+    }
+    return shuffle(out);
+  }
+
   /* ---------- quiz ---------- */
   function normalise(q, mode) {
     if (mode === "ui") return { ...q, kind: "ui", opts: q.options.map((o) => ({ ok: !!o.ok, ui: o.ui, d: o.d })) };
-    if (q.type === "identify") return { ...q, kind: "identify", opts: q.choices.map((c) => ({ ok: c === q.sc, sc: c })) };
+    if (q.type === "identify") {
+      // In a one-principle round, wrong choices come from the same principle where possible,
+      // so the category itself doesn't give the answer away. Others are topped up from the authored choices.
+      let choices = q.choices;
+      if (catOf(mode)) {
+        const same = shuffle(Object.keys(SC).filter((k) => k[0] === q.sc[0] && k !== q.sc)).slice(0, 3);
+        const extra = q.choices.filter((c) => c !== q.sc && !same.includes(c));
+        choices = [q.sc, ...same, ...extra].slice(0, 4);
+      }
+      return { ...q, kind: "identify", opts: choices.map((c) => ({ ok: c === q.sc, sc: c })) };
+    }
     return { ...q, kind: "code", opts: q.options.map((o) => ({ ok: !!o.ok, code: o.code })) };
   }
   function startQuiz(mode) {
-    const pool = mode === "ui" ? UI_QUESTIONS : CODE_QUESTIONS;
-    const qs = shuffle(pool).slice(0, Math.min(N, pool.length)).map((q) => {
+    const qs = pickRound(mode).map((q) => {
       const n = normalise(q, mode);
       n.opts = shuffle(n.opts);
       n.answer = null;
@@ -261,7 +370,7 @@
         <span class="score-pill">${esc(t("score"))}: ${fmtNum(Z.correct * PTS)}</span>
         <button type="button" class="btn btn-ghost btn-sm" id="quit">${esc(t("quit"))}</button>
       </div>
-      <div class="q-head">${chipsFor(q)}<h1 id="q-title">${esc(prompt)}</h1></div>
+      <div class="q-head">${chipsFor(q, q.kind === "identify" && !answered)}<h1 id="q-title">${esc(prompt)}</h1></div>
       ${q.kind === "identify" ? `<div class="card" style="padding:14px">${codeBlock(q.code)}</div>` : ""}
       <form id="qform" novalidate>
         <fieldset aria-labelledby="q-title">
@@ -308,6 +417,7 @@
       ${q.right ? "" : `<p><strong>${esc(t("correctAnswerIs", { letter: LETTERS[ci] }))}</strong></p>`}
       <p>${esc(L(q.explain))}</p>
       ${fix}
+      ${whoHelpsHTML(q)}
       <p>${extLink(sc.url, t("understanding", { sc: scName(q.sc) }))}</p>
       <div class="btn-row"><button type="button" class="btn" id="next">${esc(last ? t("finish") : t("next"))}</button></div>
     </section>`;
@@ -394,6 +504,7 @@
           <div class="btn-row" style="margin-top:16px">
             <a class="btn" href="#/play/${r.mode}">${esc(t("playAgain"))}</a>
             <a class="btn btn-ghost" href="#/leaderboard/${r.mode}">${esc(t("seeBoard"))}</a>
+            ${isCode(r.mode) ? `<a class="btn btn-ghost" href="#/code">${esc(t("otherCat"))}</a>` : ""}
           </div>
         </div>
       </section>
@@ -412,9 +523,12 @@
       <h1>${esc(t("boardTitle"))}</h1>
       <p class="muted">${esc(t("boardIntro"))}</p>
       <nav class="tabs" aria-label="${esc(t("boardTitle"))}">
-        <a href="#/leaderboard/code"${mode === "code" ? ' aria-current="page"' : ""}>${esc(modeName("code"))}</a>
+        <a href="#/leaderboard/code"${isCode(mode) ? ' aria-current="true"' : ""}>${esc(t("modeCode"))}</a>
         <a href="#/leaderboard/ui"${mode === "ui" ? ' aria-current="page"' : ""}>${esc(modeName("ui"))}</a>
       </nav>
+      ${isCode(mode) ? `<nav class="tabs subtabs" aria-label="${esc(t("modeCode"))}">
+        ${CODE_MODES.map((m) => `<a href="#/leaderboard/${m}"${m === mode ? ' aria-current="page"' : ""}>${esc(catOf(m) ? L(PRINCIPLES[catOf(m)]) : t("allCats"))}</a>`).join("")}
+      </nav>` : ""}
       <div id="board" aria-live="polite"><p>${esc(t("loading"))}</p></div>
       <div class="btn-row" style="margin-top:20px">
         <button type="button" class="btn btn-ghost" id="refresh">${esc(t("refresh"))}</button>
@@ -516,6 +630,7 @@
       <p>${esc(title)}</p>
       ${grid}
       <p style="margin-top:14px">${esc(L(x.explain))}</p>
+      ${whoHelpsHTML(x)}
       <p style="margin:0">${extLink(sc.url, t("understanding", { sc: scName(x.sc) }))}</p>
     </article>`;
   }
@@ -566,7 +681,7 @@
         const id = await api.register(v);
         state.player = { id: typeof id === "string" ? id : String(id), ...v };
         store.set("wa.player", state.player);
-        go("#/" + (next && /^(play\/(code|ui)|leaderboard\/(code|ui)|library)$/.test(next) ? next : ""));
+        go("#/" + (next && /^(play\/(code(-[pour])?|ui)|leaderboard\/(code(-[pour])?|ui)|library|code)$/.test(next) ? next : ""));
       } catch (err) {
         btn.disabled = false; btn.textContent = t("joinBtn");
         showErrors(`<li>${esc(t("errServer", { e: err.message }))}</li>`);
