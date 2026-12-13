@@ -16,6 +16,7 @@
     principleN: "Principle {n}", catStats: "{q} questions · {s} success criteria", helpsMost: "Helps most",
     mixed: "All four principles", mixedText: "A balanced round with questions from Perceivable, Operable, Understandable and Robust.",
     chooseCat: "Choose a category", otherCat: "Choose another category", whoHelps: "Who this helps", allCats: "All categories",
+    themeLight: "Light mode", themeDark: "Dark mode", themeOnLight: "Light mode on", themeOnDark: "Dark mode on",
     modeCodeText: "Read HTML and CSS snippets, grouped by the four POUR principles. Choose the accessible one, or name the success criterion a snippet fails."
   });
   Object.assign(STR.ar, {
@@ -24,17 +25,34 @@
     principleN: "المبدأ {n}", catStats: "{q} سؤالًا · {s} معيار نجاح", helpsMost: "يفيد خصوصًا",
     mixed: "المبادئ الأربعة معًا", mixedText: "جولة متوازنة بأسئلة من المبادئ الأربعة: قابل للإدراك، وقابل للتشغيل، وقابل للفهم، ومتين.",
     chooseCat: "اختر فئة", otherCat: "اختر فئة أخرى", whoHelps: "من يستفيد", allCats: "كل الفئات",
+    themeLight: "الوضع الفاتح", themeDark: "الوضع الداكن", themeOnLight: "تم تفعيل الوضع الفاتح", themeOnDark: "تم تفعيل الوضع الداكن",
     modeCodeText: "اقرأ مقتطفات HTML وCSS مصنّفة حسب مبادئ POUR الأربعة. اختر المقتطف المتاح للجميع، أو حدّد معيار النجاح الذي يخفق فيه المقتطف."
   });
 
-  /* Code challenge categories: mode "code" mixes all four; "code-p" etc. use one principle. */
+  Object.assign(STR.en, {
+    pickTitleUI: "UI screens challenge: choose a category",
+    pickIntroUI: "Compare screen designs, grouped by the four POUR principles: Perceivable, Operable, Understandable and Robust. Pick one to focus on, or mix all four. Each category has its own leaderboard.",
+    modeUIText: "Compare screen designs, grouped by the four POUR principles, and pick the one that meets the success criterion."
+  });
+  Object.assign(STR.ar, {
+    pickTitleUI: "تحدّي الواجهات: اختر فئة",
+    pickIntroUI: "قارن تصاميم الشاشات مصنّفة حسب مبادئ POUR الأربعة: قابل للإدراك، وقابل للتشغيل، وقابل للفهم، ومتين. اختر مبدأً للتركيز عليه أو امزج المبادئ الأربعة. لكل فئة لوحة متصدرين خاصة بها.",
+    modeUIText: "قارن تصاميم الشاشات المصنّفة حسب مبادئ POUR الأربعة، واختر التصميم الذي يحقق معيار النجاح."
+  });
+
+  /* Categories: mode "code" / "ui" mixes all four principles; "code-p", "ui-o" etc. use one principle. */
   const CAT_NUM = {};
   Object.keys(PRINCIPLES).forEach((n) => { CAT_NUM[PRINCIPLES[n].key] = n; });
-  const CODE_MODES = ["code", ...Object.keys(CAT_NUM).map((k) => "code-" + k)];
-  const MODES = [...CODE_MODES, "ui"];
+  const modesFor = (kind) => [kind, ...Object.keys(CAT_NUM).map((k) => kind + "-" + k)];
+  const CODE_MODES = modesFor("code");
+  const UI_MODES = modesFor("ui");
+  const MODES = [...CODE_MODES, ...UI_MODES];
   const isMode = (m) => MODES.includes(m);
   const isCode = (m) => CODE_MODES.includes(m);
-  const catOf = (m) => (m && m.startsWith("code-") ? CAT_NUM[m.slice(5)] : null);
+  const isUI = (m) => UI_MODES.includes(m);
+  const kindOf = (m) => (isUI(m) ? "ui" : "code");
+  const poolOf = (m) => (isUI(m) ? UI_QUESTIONS : CODE_QUESTIONS);
+  const catOf = (m) => { const x = /^(?:code|ui)-([a-z])$/.exec(m || ""); return x ? CAT_NUM[x[1]] || null : null; };
 
   /* ---------- storage (never throws) ---------- */
   const store = {
@@ -58,9 +76,9 @@
   const L = (o) => (o ? o[state.lang] || o.en : "");
   const scName = (n) => `${n} ${L(SC[n])}`;
   const modeName = (m) => {
-    if (m === "ui") return t("modeUI");
+    const base = isUI(m) ? t("modeUI") : t("modeCode");
     const c = catOf(m);
-    return c ? `${t("modeCode")} · ${L(PRINCIPLES[c])}` : t("modeCode");
+    return c ? `${base} · ${L(PRINCIPLES[c])}` : base;
   };
   const fmtTime = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const fmtNum = (n) => new Intl.NumberFormat(state.lang === "ar" ? "ar-SA-u-nu-latn" : "en").format(n);
@@ -158,6 +176,7 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     $("#skip-link").textContent = t("skip");
     $("#main-nav").setAttribute("aria-label", state.lang === "ar" ? "التنقل الرئيسي" : "Main");
+    updateThemeButton();
     const lb = $("#lang-btn");
     lb.textContent = t("langSwitch");
     lb.lang = t("langSwitchCode");
@@ -199,7 +218,7 @@
     else if (p0 === "library") { applyChrome("library"); viewLibrary(main); }
     else if (p0 === "leaderboard" && isMode(p1)) { applyChrome("leaderboard"); viewBoard(main, p1); }
     else if (p0 === "join") { applyChrome("join"); viewJoin(main, query.get("next")); }
-    else if (p0 === "code" && !p1) { applyChrome("code"); viewPicker(main); }
+    else if ((p0 === "code" || p0 === "ui") && !p1) { applyChrome(p0); viewPicker(main, p0); }
     else if (p0 === "play" && isMode(p1)) {
       if (!state.player) { go(`#/join?next=play/${p1}`); return; }
       applyChrome("play");
@@ -239,7 +258,7 @@
       </section>
       <section class="modes" aria-label="${esc(t("tagline"))}">
         ${card("code", "01 / </>", t("modeCodeText"), "#/code", t("chooseCat"))}
-        ${card("ui", "02 / ▦", t("modeUIText"))}
+        ${card("ui", "02 / ▦", t("modeUIText"), "#/ui", t("chooseCat"))}
       </section>
       <section class="how" aria-labelledby="how-h">
         <h2 id="how-h">${esc(t("howTitle"))}</h2>
@@ -251,22 +270,24 @@
   }
 
   /* ---------- code challenge: category picker ---------- */
-  function catInfo(n) {
-    const qs = CODE_QUESTIONS.filter((q) => q.sc[0] === n);
+  function catInfo(n, pool) {
+    const qs = pool.filter((q) => q.sc[0] === n);
     const scs = new Set(qs.map((q) => q.sc));
     const count = {};
     qs.forEach((q) => q.dis.forEach((d) => { count[d] = (count[d] || 0) + 1; }));
     const top = Object.keys(count).sort((a, b) => count[b] - count[a]).slice(0, 4);
     return { q: qs.length, s: scs.size, top };
   }
-  function viewPicker(main) {
-    setTitle(t("pickTitle"));
+  function viewPicker(main, kind) {
+    const pool = kind === "ui" ? UI_QUESTIONS : CODE_QUESTIONS;
+    const title = t(kind === "ui" ? "pickTitleUI" : "pickTitle"), intro = t(kind === "ui" ? "pickIntroUI" : "pickIntro");
+    setTitle(title);
     const actions = (mode) => `<div class="btn-row">
         <a class="btn" href="#/play/${mode}">${esc(t("play", { mode: catOf(mode) ? L(PRINCIPLES[catOf(mode)]) : t("mixed") }))}</a>
         <a class="btn btn-ghost" href="#/leaderboard/${mode}">${esc(t("viewBoard"))}<span class="sr-only">: ${esc(modeName(mode))}</span></a>
       </div>`;
     const cards = Object.keys(PRINCIPLES).map((n) => {
-      const P = PRINCIPLES[n], info = catInfo(n), mode = "code-" + P.key;
+      const P = PRINCIPLES[n], info = catInfo(n, pool), mode = kind + "-" + P.key;
       return `<article class="card cat-card cat-${P.key}">
         <p class="cat-letter" aria-hidden="true">${esc(P.en.charAt(0))}</p>
         <p class="eyebrow">${esc(t("principleN", { n }))}</p>
@@ -279,14 +300,14 @@
       </article>`;
     }).join("");
     main.innerHTML = `
-      <h1>${esc(t("pickTitle"))}</h1>
-      <p class="lead" style="max-width:70ch">${esc(t("pickIntro"))}</p>
-      <section class="cats" aria-label="${esc(t("pickTitle"))}">${cards}</section>
+      <h1>${esc(title)}</h1>
+      <p class="lead" style="max-width:70ch">${esc(intro)}</p>
+      <section class="cats" aria-label="${esc(title)}">${cards}</section>
       <article class="card cat-card cat-mixed" style="margin-top:20px">
         <h2>${esc(t("mixed"))}</h2>
         <p>${esc(t("mixedText"))}</p>
-        <p class="meta">${esc(t("catStats", { q: fmtNum(CODE_QUESTIONS.length), s: fmtNum(new Set(CODE_QUESTIONS.map((q) => q.sc)).size) }))}</p>
-        ${actions("code")}
+        <p class="meta">${esc(t("catStats", { q: fmtNum(pool.length), s: fmtNum(new Set(pool.map((q) => q.sc)).size) }))}</p>
+        ${actions(kind)}
       </article>`;
   }
 
@@ -297,10 +318,9 @@
     return first.concat(rest);
   }
   function pickRound(mode) {
-    if (mode === "ui") return variedOrder(UI_QUESTIONS).slice(0, N);
-    const cat = catOf(mode);
-    if (cat) return shuffle(variedOrder(CODE_QUESTIONS.filter((q) => q.sc[0] === cat)).slice(0, N));
-    const lists = shuffle(Object.keys(PRINCIPLES)).map((n) => variedOrder(CODE_QUESTIONS.filter((q) => q.sc[0] === n)));
+    const pool = poolOf(mode), cat = catOf(mode);
+    if (cat) return shuffle(variedOrder(pool.filter((q) => q.sc[0] === cat)).slice(0, N));
+    const lists = shuffle(Object.keys(PRINCIPLES)).map((n) => variedOrder(pool.filter((q) => q.sc[0] === n)));
     const out = [];
     for (let i = 0; out.length < N && lists.some((l) => l.length); i = (i + 1) % lists.length) {
       if (lists[i].length) out.push(lists[i].shift());
@@ -310,15 +330,20 @@
 
   /* ---------- quiz ---------- */
   function normalise(q, mode) {
-    if (mode === "ui") return { ...q, kind: "ui", opts: q.options.map((o) => ({ ok: !!o.ok, ui: o.ui, d: o.d })) };
+    if (isUI(mode)) return { ...q, kind: "ui", opts: q.options.map((o) => ({ ok: !!o.ok, ui: o.ui, d: o.d })) };
     if (q.type === "identify") {
       // In a one-principle round, wrong choices come from the same principle where possible,
       // so the category itself doesn't give the answer away. Others are topped up from the authored choices.
       let choices = q.choices;
       if (catOf(mode)) {
-        const same = shuffle(Object.keys(SC).filter((k) => k[0] === q.sc[0] && k !== q.sc)).slice(0, 3);
+        const same = shuffle(Object.keys(SC).filter((k) => k[0] === q.sc[0] && k !== q.sc)).slice(0, 4);
         const extra = q.choices.filter((c) => c !== q.sc && !same.includes(c));
-        choices = [q.sc, ...same, ...extra].slice(0, 4);
+        choices = [q.sc, ...same, ...extra].slice(0, 5);
+      }
+      // Always offer five choices: top up with criteria from other principles.
+      if (choices.length < 5) {
+        const more = shuffle(Object.keys(SC).filter((k) => !choices.includes(k) && k[0] !== q.sc[0]));
+        choices = choices.concat(more.slice(0, 5 - choices.length));
       }
       return { ...q, kind: "identify", opts: choices.map((c) => ({ ok: c === q.sc, sc: c })) };
     }
@@ -504,7 +529,7 @@
           <div class="btn-row" style="margin-top:16px">
             <a class="btn" href="#/play/${r.mode}">${esc(t("playAgain"))}</a>
             <a class="btn btn-ghost" href="#/leaderboard/${r.mode}">${esc(t("seeBoard"))}</a>
-            ${isCode(r.mode) ? `<a class="btn btn-ghost" href="#/code">${esc(t("otherCat"))}</a>` : ""}
+            <a class="btn btn-ghost" href="#/${kindOf(r.mode)}">${esc(t("otherCat"))}</a>
           </div>
         </div>
       </section>
@@ -524,11 +549,11 @@
       <p class="muted">${esc(t("boardIntro"))}</p>
       <nav class="tabs" aria-label="${esc(t("boardTitle"))}">
         <a href="#/leaderboard/code"${isCode(mode) ? ' aria-current="true"' : ""}>${esc(t("modeCode"))}</a>
-        <a href="#/leaderboard/ui"${mode === "ui" ? ' aria-current="page"' : ""}>${esc(modeName("ui"))}</a>
+        <a href="#/leaderboard/ui"${isUI(mode) ? ' aria-current="true"' : ""}>${esc(t("modeUI"))}</a>
       </nav>
-      ${isCode(mode) ? `<nav class="tabs subtabs" aria-label="${esc(t("modeCode"))}">
-        ${CODE_MODES.map((m) => `<a href="#/leaderboard/${m}"${m === mode ? ' aria-current="page"' : ""}>${esc(catOf(m) ? L(PRINCIPLES[catOf(m)]) : t("allCats"))}</a>`).join("")}
-      </nav>` : ""}
+      <nav class="tabs subtabs" aria-label="${esc(t(isUI(mode) ? "modeUI" : "modeCode"))}">
+        ${(isUI(mode) ? UI_MODES : CODE_MODES).map((m) => `<a href="#/leaderboard/${m}"${m === mode ? ' aria-current="page"' : ""}>${esc(catOf(m) ? L(PRINCIPLES[catOf(m)]) : t("allCats"))}</a>`).join("")}
+      </nav>
       <div id="board" aria-live="polite"><p>${esc(t("loading"))}</p></div>
       <div class="btn-row" style="margin-top:20px">
         <button type="button" class="btn btn-ghost" id="refresh">${esc(t("refresh"))}</button>
@@ -681,7 +706,7 @@
         const id = await api.register(v);
         state.player = { id: typeof id === "string" ? id : String(id), ...v };
         store.set("wa.player", state.player);
-        go("#/" + (next && /^(play\/(code(-[pour])?|ui)|leaderboard\/(code(-[pour])?|ui)|library|code)$/.test(next) ? next : ""));
+        go("#/" + (next && /^(play\/(code|ui)(-[pour])?|leaderboard\/(code|ui)(-[pour])?|library|code|ui)$/.test(next) ? next : ""));
       } catch (err) {
         btn.disabled = false; btn.textContent = t("joinBtn");
         showErrors(`<li>${esc(t("errServer", { e: err.message }))}</li>`);
@@ -696,6 +721,24 @@
   }
 
   /* ---------- boot ---------- */
+  /* ---------- theme: light / dark ---------- */
+  const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const currentTheme = () => document.documentElement.dataset.theme || (darkQuery && darkQuery.matches ? "dark" : "light");
+  function updateThemeButton() {
+    const b = $("#theme-btn"); if (!b) return;
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    b.querySelector(".theme-icon").textContent = next === "light" ? "☀" : "☾";
+    b.querySelector(".theme-text").textContent = t(next === "light" ? "themeLight" : "themeDark");
+  }
+  $("#theme-btn").addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    store.set("wa.theme", next);
+    updateThemeButton();
+    announce(t(next === "light" ? "themeOnLight" : "themeOnDark"));
+  });
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", updateThemeButton);
+
   $("#lang-btn").addEventListener("click", () => {
     state.lang = state.lang === "ar" ? "en" : "ar";
     store.set("wa.lang", state.lang);

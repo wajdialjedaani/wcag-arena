@@ -29,8 +29,9 @@
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light;
 }
+/* Theme: follows the device unless the visitor picks one with the header toggle (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #121416; --surface: #1b1e21; --surface-2: #23272b; --ink: #eef0f2; --muted: #b4bac1;
     --line: #353a40; --line-strong: #7c848d; --accent: #5cc8c1; --accent-ink: #0b1d1c; --accent-soft: #17302e;
     --pass: #6fd394; --pass-soft: #15291d; --fail: #ff8a8f; --fail-soft: #331a1c; --gold: #f2c35b; --gold-soft: #2e2615;
@@ -38,6 +39,14 @@
     --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.7);
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #121416; --surface: #1b1e21; --surface-2: #23272b; --ink: #eef0f2; --muted: #b4bac1;
+  --line: #353a40; --line-strong: #7c848d; --accent: #5cc8c1; --accent-ink: #0b1d1c; --accent-soft: #17302e;
+  --pass: #6fd394; --pass-soft: #15291d; --fail: #ff8a8f; --fail-soft: #331a1c; --gold: #f2c35b; --gold-soft: #2e2615;
+  --focus: #8ab4ff; --code-bg: #0f1113; --tok-tag: #ff9ccf; --tok-attr: #f2c35b; --tok-str: #8be0a6; --tok-com: #9aa3ad;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 30px -14px rgba(0,0,0,.7);
+  color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -312,3 +321,8 @@ input[aria-invalid="true"] { border-color: var(--fail); }
 /* ---------- leaderboard category tabs ---------- */
 .subtabs { margin-top: -8px; }
 .subtabs a { font-size: .95rem; }
+
+/* ---------- theme toggle ---------- */
+.theme-btn { min-height: 44px; padding: 0 14px; gap: 6px; }
+.theme-icon { font-size: 1.05rem; line-height: 1; }
+@media (max-width: 640px) { .theme-btn .theme-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }

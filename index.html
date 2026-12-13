@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+  <script>try { var wt = JSON.parse(localStorage.getItem("wa.theme")); if (wt === "light" || wt === "dark") document.documentElement.dataset.theme = wt; } catch (e) {}</script>
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
@@ -29,6 +30,7 @@
       </nav>
       <div class="header-actions">
         <a class="player-chip" id="player-chip" href="#/join"></a>
+        <button type="button" class="btn btn-ghost theme-btn" id="theme-btn"><span class="theme-icon" aria-hidden="true"></span><span class="theme-text">Light mode</span></button>
         <button type="button" class="btn btn-ghost lang-btn" id="lang-btn" lang="ar">العربية</button>
       </div>
     </div>
@@ -49,7 +51,9 @@
   <script src="assets/config.js"></script>
   <script src="assets/data.js"></script>
   <script src="assets/questions-code.js"></script>
+  <script src="assets/questions-code-more.js"></script>
   <script src="assets/questions-ui.js"></script>
+  <script src="assets/questions-ui-more.js"></script>
   <script src="assets/mockups.js"></script>
   <script src="assets/app.js"></script>
 </body>

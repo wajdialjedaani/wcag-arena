@@ -5,7 +5,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   function T(x, y, txt, o = {}) {
-    return `<text x="${x}" y="${y}" font-size="${o.s || 12}" font-weight="${o.w || 400}" fill="${o.f || "#1f2328"}" text-anchor="${o.a || "start"}"${o.d ? ` text-decoration="${o.d}"` : ""}>${esc(txt)}</text>`;
+    return `<text x="${x}" y="${y}" font-size="${o.s || 12}" font-weight="${o.w || 400}" fill="${o.f || "#1f2328"}" text-anchor="${o.a || "start"}"${o.d ? ` text-decoration="${o.d}"` : ""}${o.ls ? ` letter-spacing="${o.ls}" word-spacing="${o.ws || 0}"` : ""}>${esc(txt)}</text>`;
   }
   const R = (x, y, w, h, o = {}) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx ?? 5}" fill="${o.fill || "none"}"${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.sw || 1}"` : ""}${o.dash ? ` stroke-dasharray="${o.dash}"` : ""}/>`;
@@ -219,6 +219,239 @@
       }
       return s;
     }
+  };
+
+
+  /* ---------- kit: screens described as data (auto-layout top to bottom) ----------
+   * ui: { k: "kit", items: [...], sr: "what the screen reader says", note: "caption", bg }
+   * Item types: h, t, small, field, btn, row, link, chip, check, toggle, img, box, bar, slider,
+   * tabs, nav, skel, gap, video, pages (two mini pages side by side), dialog (overlay).
+   * Any item may carry focus: true | "faint" (focus ring), n: 1.. (focus-order badge), mark: "hidden" (dashed). */
+  const BLUE = "#1f5fbf", INK = "#1f2328", GREY = "#4b5157", LINE = "#6b7280";
+  const tw = (txt, s) => String(txt).length * s * 0.56;
+  function ring(x, y, w, h, f) {
+    if (!f) return "";
+    return f === "faint" ? R(x - 3, y - 3, w + 6, h + 6, { rx: 7, stroke: "#e4e6ea", sw: 1 }) : R(x - 4, y - 4, w + 8, h + 8, { rx: 8, stroke: "#1a56db", sw: 3 });
+  }
+  const badge = (x, y, n) => `<circle cx="${x}" cy="${y}" r="8" fill="#b54708"/>` + T(x, y + 3.5, String(n), { s: 10, w: 700, f: "#ffffff", a: "middle" });
+
+  /* Draw one inline item (used in rows and as blocks). Returns [svg, width, height]. */
+  function inline(it, x, y, maxW) {
+    if (it.btn != null) {
+      const s = it.s || 11.5, w = it.w || Math.max(56, tw(it.btn, s) + 26), h = it.h || 26;
+      let o = R(x, y, w, h, { rx: 6, fill: it.bg || BLUE, stroke: it.b }) + T(x + w / 2, y + h / 2 + s * 0.36, it.btn, { s, w: 600, f: it.fg || "#ffffff", a: "middle" });
+      return [o + ring(x, y, w, h, it.focus), w, h];
+    }
+    if (it.link != null) {
+      const s = it.s || 11, w = tw(it.link, s);
+      return [T(x, y + 13, it.link, { s, f: it.f || BLUE, d: "underline" }) + ring(x, y + 1, w, 16, it.focus), w, 18];
+    }
+    if (it.chip != null) {
+      const s = 10, w = tw(it.chip, s) + 18;
+      return [R(x, y + 2, w, 18, { rx: 9, fill: it.bg || "#eef0f3", stroke: it.b }) + T(x + w / 2, y + 14.5, it.chip, { s, w: 600, f: it.fg || INK, a: "middle" }) + ring(x, y + 2, w, 18, it.focus), w, 22];
+    }
+    if (it.check != null) {
+      let o = R(x, y + 3, 16, 16, { rx: 3, fill: it.on ? BLUE : "#ffffff", stroke: it.on ? BLUE : LINE, sw: 1.5 });
+      if (it.on) o += `<path d="M${x + 4} ${y + 11}l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2"/>`;
+      o += T(x + 22, y + 15, it.check, { s: it.s || 11 });
+      return [o + ring(x, y + 3, 16, 16, it.focus), 22 + tw(it.check, it.s || 11), 22];
+    }
+    if (it.toggle != null) {
+      let o = T(x, y + 15, it.toggle, { s: 11.5, w: 600 });
+      const tx = x + (it.tw || tw(it.toggle, 11.5) + 12);
+      o += R(tx, y + 3, 36, 18, { rx: 9, fill: it.on ? BLUE : "#c4c9d0" }) + `<circle cx="${it.on ? tx + 27 : tx + 9}" cy="${y + 12}" r="7" fill="#ffffff"/>`;
+      if (it.state) o += T(tx + 44, y + 16, it.state, { s: 10.5, w: 600, f: GREY });
+      return [o + ring(tx, y + 3, 36, 18, it.focus), tx - x + 40 + (it.state ? 30 : 0), 24];
+    }
+    if (it.icon != null) {
+      const w = it.w || 28;
+      let o = R(x, y, w, w, { rx: 6, fill: it.bg || "#f3f4f6", stroke: it.b || "#8a919c" }) + T(x + w / 2, y + w / 2 + 5, it.icon, { s: it.s || 14, w: 700, f: it.fg || INK, a: "middle" });
+      return [o + ring(x, y, w, w, it.focus), w, w];
+    }
+    if (it.field != null) {
+      const w = it.w || 160;
+      let o = R(x, y, w, 24, { fill: it.bg || "#ffffff", stroke: it.b || LINE, sw: it.bw || 1 });
+      if (it.v) o += T(x + 8, y + 16, it.v, { s: 11 }); else if (it.ph) o += T(x + 8, y + 16, it.ph, { s: 11, f: "#8a919c" });
+      return [o + ring(x, y, w, 24, it.focus), w, 24];
+    }
+    if (it.t != null) {
+      const s = it.s || 11;
+      return [T(x, y + s + 1, it.t, { s, w: it.wt || 400, f: it.f || INK }), tw(it.t, s), s + 5];
+    }
+    return ["", 0, 0];
+  }
+
+  function block(it, x, y, W) {
+    let o = "", h = 0;
+    if (it.gap != null) return ["", it.gap];
+    if (it.h != null) { o = T(x, y + 15, it.h, { s: it.s || 15, w: 700, f: it.f || INK }); h = 20; }
+    else if (it.small != null) { o = T(x, y + 11, it.small, { s: 10, f: it.f || GREY }); h = 14; }
+    else if (it.lines) { it.lines.forEach((l, i) => { o += T(x, y + 12 + i * 14, l, { s: it.s || 11, f: it.f || INK, w: it.wt || 400 }); }); h = it.lines.length * 14 + 2; }
+    else if (it.field != null) {
+      const w = it.w || W;
+      if (it.field) { o += T(x, y + 11, it.field, { s: 10.5, w: 600, f: it.lf || INK }); h = 15; }
+      o += R(x, y + h, w, 24, { fill: it.bg || "#ffffff", stroke: it.b || LINE, sw: it.bw || 1 });
+      if (it.v) o += T(x + 8, y + h + 16, it.v, { s: 11 });
+      else if (it.ph) o += T(x + 8, y + h + 16, it.ph, { s: 11, f: it.phc || "#8a919c" });
+      if (it.after) o += T(x + w + 6, y + h + 16, it.after, { s: 10, f: GREY });
+      o += ring(x, y + h, w, 24, it.focus);
+      if (it.n) o += badge(x + w - 2, y + h, it.n);
+      h += 24;
+    }
+    else if (it.row) {
+      let cx = x;
+      it.row.forEach((r) => {
+        const [s, w, hh] = inline(r, cx, y, W);
+        o += s; if (r.n) o += badge(cx + w - 2, y, r.n);
+        cx += w + (it.rg ?? 8); h = Math.max(h, hh);
+      });
+    }
+    else if (it.img != null) {
+      const w = it.w || 110, hh = it.ih || 64;
+      o = R(x, y, w, hh, { rx: 4, fill: it.bg || "#dfe7ef" }) +
+        `<path d="M${x + 10} ${y + hh - 8}l${w * 0.25} -${hh * 0.45} ${w * 0.18} ${hh * 0.25} ${w * 0.17} -${hh * 0.15} ${w * 0.3} ${hh * 0.35}z" fill="${it.fg || "#9fb3c8"}"/>` +
+        `<circle cx="${x + w - 18}" cy="${y + 14}" r="6" fill="#f2c35b"/>`;
+      if (it.img) o += T(x + w + 10, y + 16, it.img, { s: 11, w: 600 });
+      if (it.sub) o += T(x + w + 10, y + 32, it.sub, { s: 10.5, f: GREY });
+      h = hh;
+    }
+    else if (it.box != null) {
+      const w = it.w || W, lines = [].concat(it.box), lh = it.lh || 14, hh = it.bh || lines.length * lh + 12;
+      o = R(x, y, w, hh, { rx: 6, fill: it.bg || "#eef4ff", stroke: it.b });
+      let tx = x + 10;
+      if (it.icon) { o += `<circle cx="${x + 15}" cy="${y + hh / 2}" r="7" fill="${it.ic || "#b3261e"}"/>` + T(x + 15, y + hh / 2 + 3.8, it.icon, { s: 10, w: 700, f: "#ffffff", a: "middle" }); tx = x + 28; }
+      lines.forEach((l, i) => { o += T(tx, y + 17 + i * lh, l, { s: it.s || 11, w: it.w2 || 400, f: it.f || INK, ls: it.ls, ws: it.ws }); });
+      if (it.btn2) o += inline({ btn: it.btn2, bg: it.bbg, fg: it.bfg, b: it.bb, s: 10.5, h: 22, focus: it.bfocus }, x + w - (it.bw2 || 70) - 8, y + (hh - 22) / 2, 0)[0];
+      o += ring(x, y, w, hh, it.focus);
+      h = hh;
+    }
+    else if (it.bar != null) {
+      const w = it.w || W;
+      o = R(x, y + 2, w, 10, { rx: 5, fill: "#e3e6ea" }) + R(x, y + 2, w * it.bar / 100, 10, { rx: 5, fill: BLUE });
+      if (it.label) o += T(x + w + 6, y + 11, it.label, { s: 10, w: 600, f: GREY });
+      h = 14;
+    }
+    else if (it.slider != null) {
+      const w = it.w || 180, lx = it.label ? x + tw(it.label, 11) + 12 : x;
+      if (it.label) o += T(x, y + 14, it.label, { s: 11, w: 600 });
+      o += R(lx, y + 8, w, 4, { rx: 2, fill: "#c4c9d0" }) + R(lx, y + 8, w * it.slider / 100, 4, { rx: 2, fill: BLUE }) +
+        `<circle cx="${lx + w * it.slider / 100}" cy="${y + 10}" r="7" fill="#ffffff" stroke="${BLUE}" stroke-width="2"/>`;
+      o += ring(lx + w * it.slider / 100 - 7, y + 3, 14, 14, it.focus);
+      h = 20;
+    }
+    else if (it.tabs) {
+      let cx = x;
+      it.tabs.forEach((tb, i) => {
+        const w = tw(tb, 11) + 24, on = i === it.sel;
+        o += R(cx, y, w, 24, { rx: 0, fill: on ? "#ffffff" : "#f3f4f6", stroke: "#b9bfc8" }) + T(cx + w / 2, y + 16, tb, { s: 11, w: on ? 700 : 400, a: "middle" });
+        if (on) o += R(cx, y + 21, w, 3, { rx: 0, fill: BLUE });
+        cx += w;
+      });
+      o += R(x, y + 24, W, it.ph || 30, { rx: 0, fill: "#ffffff", stroke: "#b9bfc8" });
+      if (it.body) o += T(x + 10, y + 42, it.body, { s: 10.5, f: GREY });
+      h = 24 + (it.ph || 30);
+    }
+    else if (it.nav) {
+      const nx = it.full ? 1 : x, nw = it.full ? 318 : W;
+      o = R(nx, y, nw, 24, { rx: it.full ? 0 : 4, fill: it.bg || "#f3f4f6" });
+      let cx = nx + 10;
+      it.nav.forEach((n) => {
+        const item = typeof n === "string" ? { t: n } : n;
+        if (item.t != null) { o += T(cx, y + 16, item.t, { s: 10.5, w: item.w || 600, f: it.f || INK }); o += ring(cx, y + 4, tw(item.t, 10.5), 16, item.focus); if (item.n) o += badge(cx + tw(item.t, 10.5), y + 4, item.n); cx += tw(item.t, 10.5) + 14; }
+        else { const [s, w] = inline(item, cx, y + 3, W); o += s; cx += w + 10; }
+      });
+      h = 24;
+    }
+    else if (it.skel) { for (let i = 0; i < it.skel; i++) o += R(x, y + i * 12, (it.w || W) - (i % 2) * 40, 6, { rx: 3, fill: "#e3e6ea" }); h = it.skel * 12 - 6; }
+    else if (it.video) {
+      const w = it.w || W, hh = it.vh || 86;
+      o = R(x, y, w, hh, { rx: 4, fill: "#1f2328" }) + `<path d="M${x + w / 2 - 8} ${y + hh / 2 - 18}l18 10-18 10z" fill="#ffffff" opacity=".85"/>` +
+        R(x, y + hh - 16, w, 16, { rx: 0, fill: "#000000" }) + `<path d="M${x + 8} ${y + hh - 12}l7 4-7 4z" fill="#ffffff"/>` + R(x + 24, y + hh - 9, w - 80, 3, { rx: 1.5, fill: "#6b7280" }) + R(x + 24, y + hh - 9, (w - 80) * 0.35, 3, { rx: 1.5, fill: "#ffffff" });
+      if (it.ccBtn) o += R(x + w - 48, y + hh - 14, 20, 12, { rx: 2, fill: it.ccOn ? "#ffffff" : "none", stroke: "#ffffff" }) + T(x + w - 38, y + hh - 5, "CC", { s: 7.5, w: 700, f: it.ccOn ? "#000000" : "#ffffff", a: "middle" });
+      if (it.cap) {
+        [].concat(it.cap).forEach((c, i, arr) => {
+          const cw = tw(c, 10) + 12, cy = y + hh - 22 - (arr.length - i) * 15;
+          o += R(x + w / 2 - cw / 2, cy, cw, 14, { rx: 2, fill: "rgba(0,0,0,.85)" }) + T(x + w / 2, cy + 10.5, c, { s: 10, f: "#ffffff", a: "middle" });
+        });
+      }
+      h = hh;
+    }
+    else if (it.pages) {
+      const pw = (W - 8) / 2;
+      it.pages.forEach((p, i) => {
+        const px = x + i * (pw + 8);
+        o += R(px, y, pw, it.ph || 118, { rx: 6, fill: "#ffffff", stroke: "#b9bfc8" }) + T(px + 8, y + 14, p.title, { s: 10, w: 700, f: GREY });
+        o += layout(p.items, px + 8, y + 20, pw - 16);
+      });
+      h = it.ph || 118;
+    }
+    else { const [s, , hh] = inline(it, x, y, W); o = s; h = hh; if (it.n) o += badge(x + (it.w || 60), y, it.n); }
+    if (it.mark === "hidden") o += R(x - 2, y - 2, (it.w || W) + 4, h + 4, { rx: 4, stroke: "#b54708", sw: 2, dash: "5 3" });
+    return [o, h];
+  }
+
+  function layout(items, x, y, W) {
+    let o = "";
+    (items || []).forEach((it) => {
+      if (it.at != null) y = it.at;
+      const [s, h] = block(it, it.x ?? x, y, it.W ?? W);
+      o += s; y += h + (it.sp ?? 8);
+    });
+    return o;
+  }
+
+  function srPanel(text) {
+    const lines = [].concat(text);
+    const top = 199 - 22 - lines.length * 13;
+    let o = `<path d="M1 ${top}h318v${199 - top - 9}a9 9 0 0 1-9 9H10a9 9 0 0 1-9-9z" fill="#22262b"/>` +
+      `<path d="M14 ${top + 11}h4l5-4v12l-5-4h-4z" fill="#f2c35b"/><path d="M26 ${top + 9}q3 4 0 8" fill="none" stroke="#f2c35b" stroke-width="1.5"/>` +
+      T(34, top + 15, "Screen reader says:", { s: 9.5, w: 700, f: "#f2c35b" });
+    lines.forEach((l, i) => { o += T(14, top + 30 + i * 13, l, { s: 11, w: 600, f: "#ffffff" }); });
+    return o;
+  }
+
+  R_.kit = function (v) {
+    let s = page(v.bg || "#ffffff") + layout(v.items, v.x || 20, v.y || 34, v.w || 280);
+    if (v.dialog) {
+      const d = v.dialog;
+      s += `<rect x="1" y="23" width="318" height="176" fill="rgba(15,17,20,.55)"/>` + R(50, 52, 220, d.h || 96, { rx: 8, fill: "#ffffff" }) +
+        layout(d.items, 64, 62, 192);
+    }
+    if (v.note) s += T(160, v.sr ? 140 : 192, v.note, { s: 10, w: 600, f: GREY, a: "middle" });
+    if (v.sr) s += srPanel(v.sr);
+    return s;
+  };
+
+  /* A line chart; variants differ in how series are told apart. */
+  R_.chart = function (v) {
+    let s = page("#ffffff") + T(20, 44, "Monthly sales", { s: 13, w: 700 }) +
+      `<path d="M40 150h250M40 60v90" stroke="#8a919c"/>`;
+    const a = "M40 135L90 120L140 110L190 90L240 80L290 66", b = "M40 140L90 138L140 128L190 130L240 122L290 118";
+    const ca = v.ca || "#d1242f", cb = v.cb || "#1a7f37";
+    s += `<path d="${a}" fill="none" stroke="${ca}" stroke-width="2.5"${v.dash ? "" : ""}/>` +
+      `<path d="${b}" fill="none" stroke="${cb}" stroke-width="2.5"${v.dash ? ' stroke-dasharray="6 4"' : ""}/>`;
+    if (v.marks) s += [[90, 120], [190, 90], [290, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${ca}"/>`).join("") +
+      [[90, 138], [190, 130], [290, 118]].map(([x, y]) => `<rect x="${x - 3.5}" y="${y - 3.5}" width="7" height="7" fill="${cb}"/>`).join("");
+    if (v.direct) s += T(250, 60, "Online", { s: 10.5, w: 700, f: INK }) + T(250, 112, "In store", { s: 10.5, w: 700, f: INK });
+    if (v.legend === "dots") s += `<circle cx="60" cy="176" r="5" fill="${ca}"/><circle cx="90" cy="176" r="5" fill="${cb}"/>`;
+    if (v.legend === "text") s += R(54, 170, 14, 4, { rx: 0, fill: ca }) + T(72, 176, "Online", { s: 10 }) + R(120, 170, 14, 4, { rx: 0, fill: cb }) + T(138, 176, "In store", { s: 10 });
+    if (v.note) s += T(160, 192, v.note, { s: 10, w: 600, f: GREY, a: "middle" });
+    return s;
+  };
+
+  /* A phone, upright or turned on its side. */
+  R_.orient = function (v) {
+    let s = page("#eef0f3");
+    if (v.land) {
+      s += R(70, 50, 180, 110, { rx: 12, fill: "#1f2328" }) + R(80, 58, 160, 94, { rx: 3, fill: "#ffffff" });
+      if (v.variant === "lock") s += T(160, 100, "↻", { s: 22, w: 700, f: GREY, a: "middle" }) + T(160, 122, "Please rotate your device", { s: 10.5, w: 600, a: "middle" });
+      else if (v.variant === "sideways") s += `<g transform="rotate(-90 160 105)">` + T(160, 90, "Your boarding pass", { s: 9, w: 700, a: "middle" }) + R(130, 98, 60, 30, { rx: 2, fill: "#e3e6ea" }) + `</g>`;
+      else if (v.variant === "cut") s += T(88, 76, "Your boarding pass", { s: 11, w: 700 }) + R(88, 84, 144, 120, { rx: 2, fill: "#e3e6ea" }) + R(80, 140, 160, 12, { rx: 0, fill: "#ffffff" }) + T(160, 149, "(no scrolling)", { s: 8, f: GREY, a: "middle" });
+      else if (v.variant === "blank") s += T(160, 108, "Landscape not supported", { s: 10.5, w: 600, f: "#b3261e", a: "middle" });
+      else s += T(88, 76, "Your boarding pass", { s: 11, w: 700 }) + R(88, 84, 70, 56, { rx: 2, fill: "#e3e6ea" }) + T(166, 98, "Flight SV 1021", { s: 9.5, w: 600 }) + T(166, 112, "Gate 14 · 09:40", { s: 9.5 }) + T(166, 126, "Seat 22A", { s: 9.5 });
+    }
+    if (v.note) s += T(160, 186, v.note, { s: 10, w: 600, f: GREY, a: "middle" });
+    return s;
   };
 
   window.renderMock = function (ui, label) {
